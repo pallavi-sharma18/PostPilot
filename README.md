@@ -21,89 +21,11 @@
 
 ## Architecture
 
-```mermaid
-flowchart TB
-    client([Client / Postman / MCP])
+<img width="726" height="432" alt="image" src="https://github.com/user-attachments/assets/d010345f-6d1e-4e65-bc93-73e36169cbf4" />
 
-    subgraph edge[Edge]
-        gw[API Gateway<br/>:8080<br/>JWT AuthenticationFilter]
-    end
+<img width="729" height="263" alt="Screenshot 2026-06-27 at 23 37 12" src="https://github.com/user-attachments/assets/cbe639fb-f3be-4dc6-8ce6-79af3b4f4945" />
 
-    subgraph discovery[Service Discovery]
-        eureka[Eureka Server<br/>:8761]
-    end
 
-    subgraph services[Microservices]
-        user[user-service :9020<br/>auth + JWT]
-        posts[posts-service :9010]
-        conn[connections-service :9030]
-        ai[ai-service :9040<br/>Agentic Content Studio + MCP]
-        notif[notification-service :9050]
-    end
-
-    subgraph data[Data Stores]
-        pgUsers[(usersDB<br/>PostgreSQL)]
-        pgPosts[(postsDB<br/>PostgreSQL)]
-        pgNotif[(notificationsDB<br/>PostgreSQL)]
-        pgVec[(aiDB<br/>PostgreSQL + pgvector)]
-        neo[(Neo4j<br/>connections graph)]
-    end
-
-    kafka{{Apache Kafka}}
-    openai{{OpenAI API}}
-
-    client -->|"/api/v1/**  + Bearer JWT"| gw
-    gw -->|X-User-Id| user
-    gw -->|X-User-Id| posts
-    gw -->|X-User-Id| conn
-    gw -->|X-User-Id| ai
-
-    user --- pgUsers
-    posts --- pgPosts
-    conn --- neo
-    notif --- pgNotif
-    ai --- pgVec
-    ai -->|chat + embeddings| openai
-
-    posts -- post-created-topic --> kafka
-    conn  -- connection events --> kafka
-    kafka --> notif
-    kafka --> ai
-
-    ai -.->|publish post| posts
-    notif -.->|lookup connections| conn
-
-    user & posts & conn & ai & notif -. register .-> eureka
-    gw -. discovers .-> eureka
-```
-
-<details>
-<summary>ASCII fallback diagram</summary>
-
-```
-                         ┌──────────────┐
-        Client ────────► │  API Gateway │ :8080  (JWT → X-User-Id)
-      (Bearer JWT)       └──────┬───────┘
-                                │ routes /api/v1/**  (StripPrefix=2)
-        ┌───────────────┬───────┼─────────────┬──────────────┐
-        ▼               ▼       ▼             ▼              ▼
-   user-service    posts-svc  connections   ai-service   (notification-svc
-     :9020          :9010      :9030         :9040          :9050 — consumer only)
-       │              │          │             │                 │
-   usersDB(PG)    postsDB(PG)  Neo4j        aiDB(PG+pgvector)  notificationsDB(PG)
-                      │          │             │ ▲
-                      │          │             │ └─ OpenAI (chat + embeddings)
-                      └────► Kafka ◄───────────┘
-                            (post-created-topic, connection events)
-                              │            │
-                              ▼            ▼
-                       notification-svc   ai-service (embeds posts → RAG)
-
-   All services register with Eureka (:8761). Gateway discovers them via Eureka.
-```
-</details>
-
----
 
 ## Services
 
